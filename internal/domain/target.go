@@ -11,3 +11,21 @@ type Target struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
+
+type TargetWithLastCheck struct {
+	Target
+	LastCheck *LastCheck
+}
+
+type NewTarget struct {
+	Name            string
+	URL             string
+	IntervalSeconds int
+}
+
+type TargetUpdate struct {
+	Name            *string
+	URL             *string
+	IntervalSeconds *int
+	Paused          *bool
+}

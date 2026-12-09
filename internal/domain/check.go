@@ -9,6 +9,8 @@ const (
 	OutcomeHTTPError    Outcome = "http_error"
 	OutcomeTimeout      Outcome = "timeout"
 	OutcomeNetworkError Outcome = "network_error"
+
+	InitialOutcome = OutcomeUp
 )
 
 type Check struct {
@@ -25,4 +27,20 @@ type LastCheck struct {
 	Outcome   Outcome
 	CheckedAt time.Time
 	Duration  time.Duration
+}
+
+type SummaryPoint struct {
+	CheckedAt time.Time
+	Outcome   Outcome
+}
+
+type Summary struct {
+	TargetID       int64
+	Hours          int
+	From           time.Time
+	To             time.Time
+	Up             int
+	Other          int
+	OtherByOutcome map[Outcome]int
+	Points         []SummaryPoint
 }

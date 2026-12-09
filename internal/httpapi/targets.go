@@ -13,7 +13,7 @@ import (
 type TargetService interface {
 	Create(ctx context.Context, t domain.NewTarget) (domain.Target, error)
 	Get(ctx context.Context, id int64) (domain.Target, error)
-	List(ctx context.Context) ([]domain.Target, error)
+	List(ctx context.Context) ([]domain.TargetWithLastCheck, error)
 	Update(ctx context.Context, id int64, u domain.TargetUpdate) (domain.Target, error)
 	Delete(ctx context.Context, id int64) error
 }
@@ -33,6 +33,7 @@ type updateTargetRequest struct {
 	Name            *string `json:"name"`
 	URL             *string `json:"url"`
 	IntervalSeconds *int    `json:"interval_seconds"`
+	Paused          *bool   `json:"paused"`
 }
 
 type targetResponse struct {
@@ -43,6 +44,29 @@ type targetResponse struct {
 	Paused          bool      `json:"paused"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type lastCheckResponse struct {
+	Outcome    domain.Outcome `json:"outcome"`
+	CheckedAt  time.Time      `json:"checked_at"`
+	DurationMS int64          `json:"duration_ms"`
+}
+
+type targetListItemResponse struct {
+	targetResponse
+	LastCheck *lastCheckResponse `json:"last_check"`
+}
+
+func toTargetListItemResponse(t domain.TargetWithLastCheck) targetListItemResponse {
+	item := targetListItemResponse{targetResponse: toTargetResponse(t.Target)}
+	if t.LastCheck != nil {
+		item.LastCheck = &lastCheckResponse{
+			Outcome:    t.LastCheck.Outcome,
+			CheckedAt:  t.LastCheck.CheckedAt,
+			DurationMS: t.LastCheck.Duration.Milliseconds(),
+		}
+	}
+	return item
 }
 
 func toTargetResponse(t domain.Target) targetResponse {
@@ -85,9 +109,9 @@ func (h *targetHandler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := make([]targetResponse, 0, len(targets))
+	resp := make([]targetListItemResponse, 0, len(targets))
 	for _, t := range targets {
-		resp = append(resp, toTargetResponse(t))
+		resp = append(resp, toTargetListItemResponse(t))
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -122,6 +146,7 @@ func (h *targetHandler) update(w http.ResponseWriter, r *http.Request) {
 		Name:            req.Name,
 		URL:             req.URL,
 		IntervalSeconds: req.IntervalSeconds,
+		Paused:          req.Paused,
 	})
 	if err != nil {
 		writeServiceError(w, r, h.logger, err)
@@ -141,13 +166,4 @@ func (h *targetHandler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "id must be a positive integer")
-		return 0, false
-	}
-	return id, true
 }
